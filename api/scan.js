@@ -1,3 +1,5 @@
+const { google } = require('googleapis');
+
 const RATE_LIMIT_MAP = new Map();
 const MAX_REQUESTS_PER_DAY = 20;
 
@@ -21,6 +23,80 @@ function checkRateLimit(ip) {
 
   entry.count++;
   return { allowed: true, remaining: MAX_REQUESTS_PER_DAY - entry.count };
+}
+
+function formatDateForSheets(dateStr) {
+  // Convert DD.MM.YYYY to YYYY-MM-DD for Google Sheets
+  if (!dateStr || !dateStr.includes('.')) return '';
+  const parts = dateStr.split('.');
+  if (parts.length !== 3) return '';
+  const [day, month, year] = parts;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+async function validateGoogleToken(accessToken) {
+  try {
+    const response = await fetch(`https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=${accessToken}`);
+    if (!response.ok) {
+      throw new Error('Invalid token');
+    }
+    const data = await response.json();
+
+    if (!data.scope || !data.scope.includes('https://www.googleapis.com/auth/spreadsheets')) {
+      throw new Error('Insufficient permissions');
+    }
+
+    if (data.expires_in <= 0) {
+      throw new Error('Token expired');
+    }
+
+    return { valid: true, email: data.email };
+  } catch (err) {
+    return { valid: false, error: err.message };
+  }
+}
+
+async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
+  if (!accessToken || !sheetId) {
+    throw new Error('Missing access token or sheet ID');
+  }
+
+  const validation = await validateGoogleToken(accessToken);
+  if (!validation.valid) {
+    throw new Error(`Token validation failed: ${validation.error}`);
+  }
+
+  const auth = new google.auth.OAuth2();
+  auth.setCredentials({ access_token: accessToken });
+
+  const sheets = google.sheets({ version: 'v4', auth });
+
+  const timestamp = new Date().toISOString();
+  const values = rows.map(row => [
+    timestamp,
+    formatDateForSheets(row.date),
+    row.description || '',
+    row.amount || 0,
+    row.currency || 'TRY',
+    row.category || ''
+  ]);
+
+  try {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId: sheetId,
+      range: 'Sheet1!A:F',
+      valueInputOption: 'USER_ENTERED',
+      insertDataOption: 'INSERT_ROWS',
+      requestBody: { values }
+    });
+  } catch (err) {
+    if (err.code === 404) {
+      throw new Error('Sheet not found. Please check your Sheet ID.');
+    } else if (err.code === 403) {
+      throw new Error('Permission denied. Ensure you have edit access.');
+    }
+    throw err;
+  }
 }
 
 const SYSTEM_PROMPT = `You are an expense extraction assistant that reads handwritten notebook pages.
@@ -61,9 +137,17 @@ export default async function handler(req, res) {
     });
   }
 
-  const { image, mediaType } = req.body;
+  const { image, mediaType, accessToken, sheetId } = req.body;
+
   if (!image || !mediaType) {
     return res.status(400).json({ error: 'Missing image or mediaType' });
+  }
+
+  if (!accessToken || !sheetId) {
+    return res.status(401).json({
+      error: 'authentication_required',
+      message: 'Please sign in with Google to continue.'
+    });
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -112,7 +196,23 @@ export default async function handler(req, res) {
       rows = [];
     }
 
-    return res.status(200).json({ rows, remaining });
+    // Attempt to sync to Google Sheets (best-effort, non-blocking)
+    let sheetsStatus = { success: false, error: null };
+    if (rows && rows.length > 0) {
+      try {
+        await appendToUserGoogleSheet(rows, accessToken, sheetId);
+        sheetsStatus.success = true;
+      } catch (err) {
+        sheetsStatus.error = err.message;
+        console.error('Google Sheets sync failed:', err);
+      }
+    }
+
+    return res.status(200).json({
+      rows,
+      remaining,
+      sheetsSync: sheetsStatus
+    });
   } catch (err) {
     return res.status(500).json({ error: 'Server error', message: err.message });
   }

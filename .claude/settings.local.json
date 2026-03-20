@@ -5,7 +5,9 @@
       "Bash(vercel --version)",
       "Bash(npm install:*)",
       "Bash(vercel dev:*)",
-      "Bash(start http://localhost:3000)"
+      "Bash(start http://localhost:3000)",
+      "Bash(vercel whoami:*)",
+      "Bash(vercel --yes:*)"
     ]
   }
 }
