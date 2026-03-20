@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --version:*)",
+      "Bash(vercel --version)",
+      "Bash(npm install:*)",
+      "Bash(vercel dev:*)",
+      "Bash(start http://localhost:3000)"
+    ]
+  }
+}
