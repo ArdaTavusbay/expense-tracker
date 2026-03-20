@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<title>Defter Tarayıcı / Expense Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f6f3;
+    --bg3: #efede8;
+    --text: #1a1917;
+    --text2: #6b6860;
+    --text3: #9b9890;
+    --border: rgba(26,25,23,0.12);
+    --border2: rgba(26,25,23,0.22);
+    --accent: #1a1917;
+    --accent-text: #ffffff;
+    --danger: #c0392b;
+    --success: #1a7a4a;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1917;
+      --bg2: #242320;
+      --bg3: #2e2c29;
+      --text: #f0ede8;
+      --text2: #a09d98;
+      --text3: #6b6860;
+      --border: rgba(240,237,232,0.1);
+      --border2: rgba(240,237,232,0.2);
+      --accent: #f0ede8;
+      --accent-text: #1a1917;
+    }
+  }
+
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  .app { max-width: 520px; margin: 0 auto; padding: 24px 16px 48px; }
+
+  .header { margin-bottom: 28px; }
+  .header h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.4px; }
+  .header p { font-size: 14px; color: var(--text2); margin-top: 4px; line-height: 1.5; }
+
+  .lang-toggle {
+    display: inline-flex; border: 0.5px solid var(--border2); border-radius: 99px;
+    overflow: hidden; margin-bottom: 20px;
+  }
+  .lang-toggle button {
+    padding: 5px 14px; font-size: 13px; font-family: inherit; border: none;
+    background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s;
+  }
+  .lang-toggle button.active { background: var(--accent); color: var(--accent-text); }
+
+  .upload-zone {
+    border: 1.5px dashed var(--border2); border-radius: var(--radius);
+    padding: 32px 20px; text-align: center; cursor: pointer;
+    transition: all 0.15s; background: var(--bg2); position: relative;
+  }
+  .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: var(--bg3); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+  .upload-icon {
+    width: 52px; height: 52px; background: var(--bg3); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;
+  }
+  .upload-icon svg { width: 24px; height: 24px; stroke: var(--text2); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .upload-title { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .upload-sub { font-size: 13px; color: var(--text2); }
+
+  .preview-img { max-width: 100%; max-height: 260px; border-radius: var(--radius-sm); object-fit: contain; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 14px; border-radius: var(--radius-sm); font-size: 15px;
+    font-weight: 500; font-family: inherit; cursor: pointer; border: none;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--accent); color: var(--accent-text); }
+  .btn-secondary { background: transparent; color: var(--text2); border: 0.5px solid var(--border2); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-row .btn-primary { flex: 1; }
+  .btn-row .btn-secondary { width: auto; padding: 14px 20px; }
+
+  .analyzing {
+    text-align: center; padding: 40px 20px;
+    border: 0.5px solid var(--border); border-radius: var(--radius); background: var(--bg2);
+  }
+  .analyzing p { font-size: 14px; color: var(--text2); margin-bottom: 16px; }
+  .progress-bar { height: 3px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+  .progress-fill {
+    height: 100%; background: var(--accent); border-radius: 2px; width: 50%;
+    animation: slide 1.6s infinite ease-in-out;
+  }
+  @keyframes slide { 0% { transform: translateX(-150%) } 100% { transform: translateX(300%) } }
+
+  .error-box {
+    background: #fff2f2; border: 0.5px solid #fca5a5; border-radius: var(--radius-sm);
+    padding: 12px 14px; font-size: 13px; color: var(--danger); margin-top: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .error-box { background: #2d1515; border-color: #7f1d1d; color: #fca5a5; }
+  }
+
+  .summary-row {
+    display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .summary-card {
+    background: var(--bg2); border-radius: var(--radius-sm);
+    padding: 10px 14px; flex: 1; min-width: 90px;
+  }
+  .summary-label { font-size: 11px; color: var(--text2); margin-bottom: 3px; font-family: 'DM Mono', monospace; }
+  .summary-value { font-size: 20px; font-weight: 500; font-family: 'DM Mono', monospace; }
+
+  .table-wrap { border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  thead tr { background: var(--bg2); }
+  th {
+    padding: 9px 10px; text-align: left; font-weight: 500; font-size: 12px;
+    color: var(--text2); border-bottom: 0.5px solid var(--border);
+  }
+  td { padding: 9px 10px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg2); }
+
+  .col-date { width: 80px; }
+  .col-desc { width: auto; }
+  .col-amt { width: 100px; }
+  .col-cat { width: 90px; }
+  .col-act { width: 60px; }
+
+  .mono { font-family: 'DM Mono', monospace; }
+  .muted { color: var(--text2); }
+
+  .cat-badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 99px;
+    font-weight: 500; white-space: nowrap; display: inline-block;
+  }
+
+  .edit-row td { background: var(--bg2) !important; }
+  .edit-row input, .edit-row select {
+    width: 100%; font-size: 12px; padding: 4px 6px; background: var(--bg);
+    border: 0.5px solid var(--border2); border-radius: 5px; color: var(--text);
+    font-family: inherit;
+  }
+
+  .action-btn {
+    font-size: 12px; padding: 3px 8px; cursor: pointer; font-family: inherit;
+    background: transparent; border: 0.5px solid var(--border2); border-radius: 5px;
+    color: var(--text2); white-space: nowrap;
+  }
+  .action-btn.danger { color: var(--danger); border-color: transparent; }
+  .action-btn:hover { background: var(--bg3); }
+
+  .bottom-actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .add-btn {
+    font-size: 13px; padding: 8px 14px; cursor: pointer; font-family: inherit;
+    background: transparent; border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+    color: var(--text2);
+  }
+  .download-btn {
+    margin-left: auto; font-size: 14px; font-weight: 500; padding: 10px 20px;
+    background: var(--accent); color: var(--accent-text); border: none;
+    border-radius: var(--radius-sm); cursor: pointer; font-family: inherit;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .hint { font-size: 12px; color: var(--text3); margin-top: 8px; line-height: 1.5; }
+
+  .steps {
+    display: flex; gap: 0; margin-bottom: 24px; align-items: center;
+  }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 12px; font-weight: 500;
+    border: 0.5px solid var(--border2); color: var(--text3); background: transparent;
+    transition: all 0.2s;
+  }
+  .step.active .step-num { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .step-label { font-size: 13px; color: var(--text3); }
+  .step.active .step-label { color: var(--text); }
+  .step-sep { width: 20px; height: 0.5px; background: var(--border2); margin: 0 4px; }
+
+  .scan-again { font-size: 13px; color: var(--text2); padding: 8px 14px; background: transparent; border: 0.5px solid var(--border2); border-radius: var(--radius-sm); cursor: pointer; font-family: inherit; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px;">
+    <div class="header">
+      <h1 id="h-title">Defter Tarayıcı</h1>
+      <p id="h-sub">Fotoğraf çek, Excel'e dönüştür</p>
+    </div>
+    <div class="lang-toggle">
+      <button class="active" onclick="setLang('tr')" id="btn-tr">TR</button>
+      <button onclick="setLang('en')" id="btn-en">EN</button>
+    </div>
+  </div>
+
+  <div class="steps" id="steps">
+    <div class="step active" id="step1"><div class="step-num">1</div><div class="step-label" id="sl1">Yükle</div></div>
+    <div class="step-sep"></div>
+    <div class="step" id="step2"><div class="step-num">2</div><div class="step-label" id="sl2">Oku</div></div>
+    <div class="step-sep"></div>
+    <div class="step" id="step3"><div class="step-num">3</div><div class="step-label" id="sl3">Düzenle & İndir</div></div>
+  </div>
+
+  <div id="screen-upload">
+    <div class="upload-zone" id="dropzone">
+      <input type="file" accept="image/*" capture="environment" id="fileInput" onchange="onFileChange(event)">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+      <div class="upload-title" id="uz-title">Fotoğraf seç veya çek</div>
+      <div class="upload-sub" id="uz-sub">Defterin sayfasını fotoğraflayın</div>
+    </div>
+    <div id="error-box" class="error-box" style="display:none;"></div>
+  </div>
+
+  <div id="screen-preview" style="display:none;">
+    <img id="preview-img" class="preview-img" alt="preview">
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startScan()" id="scan-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span id="scan-btn-text">Giderleri Oku</span>
+      </button>
+      <button class="btn btn-secondary" onclick="resetUpload()" style="width:auto; padding:14px 16px;">✕</button>
+    </div>
+    <div id="error-box2" class="error-box" style="display:none;"></div>
+  </div>
+
+  <div id="screen-analyzing" style="display:none;">
+    <div class="analyzing">
+      <p id="analyzing-text">Yazılar okunuyor…</p>
+      <div class="progress-bar"><div class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="screen-results" style="display:none;">
+    <div class="summary-row" id="summary-row"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-date" id="th-date">Tarih</th>
+            <th class="col-desc" id="th-desc">Açıklama</th>
+            <th class="col-amt" id="th-amt">Tutar</th>
+            <th class="col-cat" id="th-cat">Kategori</th>
+            <th class="col-act"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="bottom-actions">
+      <button class="add-btn" onclick="addRow()" id="add-btn-text">+ Satır ekle</button>
+      <button class="scan-again" onclick="resetAll()" id="scan-again-text">← Yeni fotoğraf</button>
+      <button class="download-btn" onclick="downloadCSV()" id="dl-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="dl-btn-text">Excel'e İndir</span>
+      </button>
+    </div>
+    <p class="hint" id="hint-text">CSV dosyası Excel, Numbers ve Google Sheets ile açılır. Türkçe karakterler korunur.</p>
+  </div>
+
+</div>
+
+<script>
+let lang = 'tr';
+let rows = [];
+let editId = null;
+let b64 = null;
+let mime = null;
+let idCounter = 0;
+
+const TR = {
+  title: 'Defter Tarayıcı', sub: 'Fotoğraf çek, Excel\'e dönüştür',
+  step1: 'Yükle', step2: 'Oku', step3: 'Düzenle & İndir',
+  uzTitle: 'Fotoğraf seç veya çek', uzSub: 'Defterin sayfasını fotoğraflayın',
+  scanBtn: 'Giderleri Oku', analyzing: 'Yazılar okunuyor…',
+  thDate: 'Tarih', thDesc: 'Açıklama', thAmt: 'Tutar', thCat: 'Kategori',
+  addRow: '+ Satır ekle', scanAgain: '← Yeni fotoğraf', dlBtn: 'Excel\'e İndir',
+  hint: 'CSV dosyası Excel, Numbers ve Google Sheets ile açılır. Türkçe karakterler korunur.',
+  noRows: 'Gider bulunamadı. Daha net bir fotoğraf deneyin.',
+  limitErr: 'Günlük tarama limitine ulaştınız. Yarın tekrar deneyin.',
+  serverErr: 'Bir hata oluştu. Lütfen tekrar deneyin.',
+  total: 'Toplam', entries: 'Kayıt',
+  cats: ['Yiyecek','Ulaşım','Alışveriş','Fatura','Sağlık','Eğlence','Diğer'],
+  save: 'Kaydet', cancel: 'İptal', edit: 'Düzenle', del: '✕'
+};
+const EN = {
+  title: 'Expense Scanner', sub: 'Photograph your notebook, get a spreadsheet',
+  step1: 'Upload', step2: 'Extract', step3: 'Edit & Download',
+  uzTitle: 'Select or take a photo', uzSub: 'Photograph your notebook page',
+  scanBtn: 'Extract Expenses', analyzing: 'Reading handwriting…',
+  thDate: 'Date', thDesc: 'Description', thAmt: 'Amount', thCat: 'Category',
+  addRow: '+ Add row', scanAgain: '← New photo', dlBtn: 'Download Excel',
+  hint: 'CSV file opens in Excel, Numbers, and Google Sheets. Turkish characters preserved.',
+  noRows: 'No expenses found. Try a clearer photo.',
+  limitErr: 'Daily scan limit reached. Try again tomorrow.',
+  serverErr: 'Something went wrong. Please try again.',
+  total: 'Total', entries: 'Entries',
+  cats: ['Food','Transport','Shopping','Bills','Health','Entertainment','Other'],
+  save: 'Save', cancel: 'Cancel', edit: 'Edit', del: '✕'
+};
+
+const CAT_COLORS = {
+  'Yiyecek':'#c97a1a','Ulaşım':'#1a7ac9','Alışveriş':'#7a1ac9',
+  'Fatura':'#c91a4a','Sağlık':'#1ac97a','Eğlence':'#7ac91a','Diğer':'#888',
+  'Food':'#c97a1a','Transport':'#1a7ac9','Shopping':'#7a1ac9',
+  'Bills':'#c91a4a','Health':'#1ac97a','Entertainment':'#7ac91a','Other':'#888'
+};
+
+function t() { return lang === 'tr' ? TR : EN; }
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btn-tr').className = l === 'tr' ? 'active' : '';
+  document.getElementById('btn-en').className = l === 'en' ? 'active' : '';
+  applyLang();
+  if (rows.length) renderTable();
+}
+
+function applyLang() {
+  const s = t();
+  document.getElementById('h-title').textContent = s.title;
+  document.getElementById('h-sub').textContent = s.sub;
+  document.getElementById('sl1').textContent = s.step1;
+  document.getElementById('sl2').textContent = s.step2;
+  document.getElementById('sl3').textContent = s.step3;
+  document.getElementById('uz-title').textContent = s.uzTitle;
+  document.getElementById('uz-sub').textContent = s.uzSub;
+  document.getElementById('scan-btn-text').textContent = s.scanBtn;
+  document.getElementById('analyzing-text').textContent = s.analyzing;
+  document.getElementById('th-date').textContent = s.thDate;
+  document.getElementById('th-desc').textContent = s.thDesc;
+  document.getElementById('th-amt').textContent = s.thAmt;
+  document.getElementById('th-cat').textContent = s.thCat;
+  document.getElementById('add-btn-text').textContent = s.addRow;
+  document.getElementById('scan-again-text').textContent = s.scanAgain;
+  document.getElementById('dl-btn-text').textContent = s.dlBtn;
+  document.getElementById('hint-text').textContent = s.hint;
+}
+
+function showScreen(name) {
+  ['upload','preview','analyzing','results'].forEach(s => {
+    document.getElementById('screen-'+s).style.display = s === name ? 'block' : 'none';
+  });
+  const stepMap = { upload: 1, preview: 1, analyzing: 2, results: 3 };
+  [1,2,3].forEach(i => {
+    document.getElementById('step'+i).className = 'step' + (i <= stepMap[name] ? ' active' : '');
+  });
+}
+
+function onFileChange(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  loadFile(file);
+}
+
+function loadFile(file) {
+  if (!file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const dataUrl = e.target.result;
+    b64 = dataUrl.split(',')[1];
+    mime = file.type;
+    document.getElementById('preview-img').src = dataUrl;
+    showScreen('preview');
+    document.getElementById('error-box2').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+const dropzone = document.getElementById('dropzone');
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+
+async function startScan() {
+  showScreen('analyzing');
+  try {
+    const res = await fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: b64, mediaType: mime })
+    });
+    const data = await res.json();
+
+    if (res.status === 429) {
+      showScreen('preview');
+      showError('error-box2', t().limitErr);
+      return;
+    }
+    if (!res.ok) {
+      showScreen('preview');
+      showError('error-box2', t().serverErr);
+      return;
+    }
+    if (!data.rows || data.rows.length === 0) {
+      showScreen('preview');
+      showError('error-box2', t().noRows);
+      return;
+    }
+
+    rows = data.rows.map(r => ({ ...r, _id: idCounter++ }));
+    renderSummary();
+    renderTable();
+    showScreen('results');
+  } catch {
+    showScreen('preview');
+    showError('error-box2', t().serverErr);
+  }
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function renderSummary() {
+  const totals = {};
+  rows.forEach(r => {
+    const k = r.currency || 'TRY';
+    totals[k] = (totals[k] || 0) + (Number(r.amount) || 0);
+  });
+  const s = t();
+  let html = '';
+  Object.entries(totals).forEach(([cur, amt]) => {
+    html += `<div class="summary-card">
+      <div class="summary-label">${cur} ${s.total.toLowerCase()}</div>
+      <div class="summary-value">${amt.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+    </div>`;
+  });
+  html += `<div class="summary-card">
+    <div class="summary-label">${s.entries.toLowerCase()}</div>
+    <div class="summary-value">${rows.length}</div>
+  </div>`;
+  document.getElementById('summary-row').innerHTML = html;
+}
+
+function renderTable() {
+  const s = t();
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (editId === r._id) {
+      tr.className = 'edit-row';
+      tr.innerHTML = `
+        <td><input id="e-date" value="${esc(r.date||'')}" placeholder="—"></td>
+        <td><input id="e-desc" value="${esc(r.description||'')}"></td>
+        <td>
+          <input id="e-amt" type="number" value="${r.amount||0}" style="width:60px">
+          <input id="e-cur" value="${esc(r.currency||'TRY')}" style="width:38px; margin-left:3px">
+        </td>
+        <td>
+          <select id="e-cat">${s.cats.map(c=>`<option${c===r.category?' selected':''}>${c}</option>`).join('')}</select>
+        </td>
+        <td style="white-space:nowrap">
+          <button class="action-btn" onclick="saveEdit(${r._id})">${s.save}</button>
+          <button class="action-btn" onclick="cancelEdit()" style="margin-left:3px">${s.cancel}</button>
+        </td>`;
+    } else {
+      const color = CAT_COLORS[r.category] || '#888';
+      tr.innerHTML = `
+        <td class="mono muted" style="font-size:12px">${esc(r.date||'—')}</td>
+        <td>${esc(r.description||'')}</td>
+        <td class="mono" style="font-weight:500;white-space:nowrap">
+          ${Number(r.amount).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+          <span class="muted" style="font-size:11px"> ${esc(r.currency||'TRY')}</span>
+        </td>
+        <td><span class="cat-badge" style="background:${color}22;color:${color}">${esc(r.category||'—')}</span></td>
+        <td style="white-space:nowrap">
+          <button class="action-btn" onclick="startEdit(${r._id})">${s.edit}</button>
+          <button class="action-btn danger" onclick="deleteRow(${r._id})" style="margin-left:2px">${s.del}</button>
+        </td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function startEdit(id) { editId = id; renderTable(); }
+function cancelEdit() { editId = null; renderTable(); }
+
+function saveEdit(id) {
+  const idx = rows.findIndex(r => r._id === id);
+  if (idx === -1) return;
+  rows[idx] = {
+    ...rows[idx],
+    date: document.getElementById('e-date').value,
+    description: document.getElementById('e-desc').value,
+    amount: parseFloat(document.getElementById('e-amt').value) || 0,
+    currency: document.getElementById('e-cur').value || 'TRY',
+    category: document.getElementById('e-cat').value
+  };
+  editId = null;
+  renderSummary();
+  renderTable();
+}
+
+function deleteRow(id) {
+  rows = rows.filter(r => r._id !== id);
+  renderSummary();
+  renderTable();
+}
+
+function addRow() {
+  const newId = idCounter++;
+  const s = t();
+  rows.push({ _id: newId, date: '', description: '', amount: 0, currency: 'TRY', category: s.cats[s.cats.length-1] });
+  editId = newId;
+  renderSummary();
+  renderTable();
+  document.querySelector('.table-wrap').scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+
+function resetUpload() {
+  b64 = null; mime = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('error-box').style.display = 'none';
+  document.getElementById('error-box2').style.display = 'none';
+  showScreen('upload');
+}
+
+function resetAll() {
+  rows = []; editId = null;
+  resetUpload();
+}
+
+function downloadCSV() {
+  const headers = ['Tarih/Date', 'Açıklama/Description', 'Tutar/Amount', 'Para Birimi/Currency', 'Kategori/Category'];
+  const lines = [headers.join(',')];
+  rows.forEach(r => {
+    lines.push([
+      `"${(r.date||'').replace(/"/g,'""')}"`,
+      `"${(r.description||'').replace(/"/g,'""')}"`,
+      r.amount ?? '',
+      `"${(r.currency||'TRY').replace(/"/g,'""')}"`,
+      `"${(r.category||'').replace(/"/g,'""')}"`
+    ].join(','));
+  });
+  const csv = '\uFEFF' + lines.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `giderler_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+applyLang();
+</script>
+</body>
+</html>

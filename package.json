@@ -1,0 +1,6 @@
+{
+  "name": "expense-scanner",
+  "version": "1.0.0",
+  "description": "Handwritten expense notebook to Excel converter",
+  "engines": { "node": ">=18" }
+}
