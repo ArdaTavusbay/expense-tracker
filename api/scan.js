@@ -26,12 +26,20 @@ function checkRateLimit(ip) {
 }
 
 function formatDateForSheets(dateStr) {
-  // Convert DD.MM.YYYY to YYYY-MM-DD for Google Sheets
+  // Keep DD.MM.YYYY format as text for Google Sheets
   if (!dateStr || !dateStr.includes('.')) return '';
-  const parts = dateStr.split('.');
-  if (parts.length !== 3) return '';
-  const [day, month, year] = parts;
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  return dateStr; // Keep original format
+}
+
+function formatTimestamp() {
+  // Format timestamp as DD.MM.YYYY HH:MM
+  const now = new Date();
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const year = now.getFullYear();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${day}.${month}.${year} ${hours}:${minutes}`;
 }
 
 async function validateGoogleToken(accessToken) {
@@ -79,7 +87,7 @@ async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
     });
 
     const firstRow = headerCheck.data.values?.[0] || [];
-    const expectedHeaders = ['Scan Time', 'Date', 'Description', 'Amount', 'Currency', 'Category'];
+    const expectedHeaders = ['Tarama Zamanı', 'Tarih', 'Açıklama', 'Tutar', 'Para Birimi', 'Kategori'];
 
     // Check if headers are missing or incorrect
     const hasHeaders = firstRow.length > 0 &&
@@ -106,7 +114,7 @@ async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
   }
 
   // Prepare expense data
-  const timestamp = new Date().toISOString();
+  const timestamp = formatTimestamp();
   const values = rows.map(row => [
     timestamp,
     formatDateForSheets(row.date),
