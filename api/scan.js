@@ -84,7 +84,7 @@ async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
   try {
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
-      range: 'Sheet1!A:F',
+      range: 'A:F',
       valueInputOption: 'USER_ENTERED',
       insertDataOption: 'INSERT_ROWS',
       requestBody: { values }
