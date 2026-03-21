@@ -71,6 +71,41 @@ async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
 
   const sheets = google.sheets({ version: 'v4', auth });
 
+  // Check if headers exist in row 1
+  try {
+    const headerCheck = await sheets.spreadsheets.values.get({
+      spreadsheetId: sheetId,
+      range: 'A1:F1'
+    });
+
+    const firstRow = headerCheck.data.values?.[0] || [];
+    const expectedHeaders = ['Scan Time', 'Date', 'Description', 'Amount', 'Currency', 'Category'];
+
+    // Check if headers are missing or incorrect
+    const hasHeaders = firstRow.length > 0 &&
+                       firstRow.some(cell => expectedHeaders.includes(cell));
+
+    if (!hasHeaders) {
+      // Add headers
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: sheetId,
+        range: 'A1:F1',
+        valueInputOption: 'RAW',
+        requestBody: {
+          values: [expectedHeaders]
+        }
+      });
+    }
+  } catch (err) {
+    if (err.code === 404) {
+      throw new Error('Sheet not found. Please check your Sheet ID.');
+    } else if (err.code === 403) {
+      throw new Error('Permission denied. Ensure you have edit access.');
+    }
+    // If error is something else, continue anyway - the append might still work
+  }
+
+  // Prepare expense data
   const timestamp = new Date().toISOString();
   const values = rows.map(row => [
     timestamp,
@@ -81,6 +116,7 @@ async function appendToUserGoogleSheet(rows, accessToken, sheetId) {
     row.category || ''
   ]);
 
+  // Append data
   try {
     await sheets.spreadsheets.values.append({
       spreadsheetId: sheetId,
